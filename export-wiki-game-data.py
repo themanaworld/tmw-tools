@@ -83,14 +83,25 @@ def load_snapshot(read):
 
 def add_display_names(snapshot, read, read_client):
     source = read(f"{MAP}/db/mob_db.conf")
-    monster_names = {}
+    server_names = {}
     for block in re.findall(r"^\{[ \t]*\n(.*?)^\}", source, re.M | re.S):
         ident = re.search(r"^\s*Id:\s*(\d+)", block, re.M)
         name = re.search(r'^\s*Name:\s*"([^"\n]+)"', block, re.M)
         if ident and name:
-            monster_names[int(ident[1])] = name[1]
-    if not monster_names:
+            server_names[int(ident[1])] = name[1]
+    if not server_names:
         raise ValueError("No monster display names found in mob_db.conf")
+
+    client_monsters = ET.fromstring(read_client("monsters.xml"))
+    monster_names = {}
+    for element in client_monsters.findall("monster"):
+        if element.get("id") and element.get("name"):
+            ident = int(element.attrib["id"])
+            name = element.attrib["name"]
+            if monster_names.setdefault(ident, name) != name:
+                raise ValueError(f"Conflicting client names for monster {ident}")
+    if not monster_names:
+        raise ValueError("No monster display names found in client data")
 
     item_names = {}
     visited = set()
@@ -115,7 +126,7 @@ def add_display_names(snapshot, read, read_client):
     if not item_names:
         raise ValueError("No item display names found in client data")
 
-    for target, names in (("monsters", monster_names), ("items", item_names)):
+    for target, names in (("monsters", server_names | monster_names), ("items", item_names)):
         by_name = {}
         for ident, record in sorted(snapshot[target].items()):
             if ident in names:
@@ -125,6 +136,13 @@ def add_display_names(snapshot, read, read_client):
             else:
                 record.pop("display_name", None)
         snapshot[f"{target}_by_name"] = by_name
+
+    # Keep existing server-name lookups even if a client reuses that name.
+    server_index = {}
+    for ident in sorted(snapshot["monsters"]):
+        if ident in server_names:
+            server_index.setdefault(server_names[ident], []).append(ident)
+    snapshot["monsters_by_name"].update(server_index)
 
 
 def lua(value):

@@ -17,8 +17,11 @@ running on the production map server when preparing an update for the public
 wiki. The client checkout must contain the commit pinned by `serverdata`.
 If `../serverdata/client-data` is initialized, omit `--clientdata` to use it.
 
-The output records both commits. Records use numeric IDs and indexed display
-names from the source monster database and the pinned client item XML.
+The output records both commits. Records use numeric IDs and display names
+from the pinned client's `monsters.xml` and item XML. Monsters missing from
+the client XML fall back to their server names. Exact server-name lookups
+retain priority for compatibility; when a client-only name matches several
+monsters, use an ID instead.
 Runtime drop modifiers, shops, and quest rewards are not included.
 
 The wiki reads the generated file as
